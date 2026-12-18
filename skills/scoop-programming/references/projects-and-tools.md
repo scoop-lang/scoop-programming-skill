@@ -7,7 +7,7 @@
 
 ## Wasm GC
 
-安装 `wasm32-unknown-wasmgc` 后可运行 `scoop run app --target wasm32-unknown-wasmgc --release`。运行与测试需支持 Wasm GC 和标准异常处理的 Node.js，例如 Node 26。纯 Scoop 应用默认输出 `.wasm`。支持 Wasm C 互操作的工具链用 Emscripten 编译选中的 C 源，按需链接 SDK 数学库。可通过 PATH 提供 emcc 或显式传 `--cc`。调用 C 时，`-o` 指向整个应用目录，默认扩展名为 `.web`。部署时保留四个文件。用 ES 模块导入 `app.mjs` 的默认函数，传入包含显示名的 `argv` 和同步消费字节的 `write(fd, bytes)`，等待其返回退出码。托管引用由引擎管理，线性内存中的数据地址宽 32 位。
+安装 `wasm32-unknown-wasmgc` 后可运行 `scoop run app --target wasm32-unknown-wasmgc --release`。运行与测试需支持 Wasm GC 和标准异常处理的 Node.js，例如 Node 26。纯 Scoop 应用默认输出 `.wasm`。支持 Wasm C 互操作的工具链用 Emscripten 编译选中的 C 源，按需链接 SDK 数学库。通过 PATH 提供 emcc 和 C++ 所需的 em++，也可以显式传 `--cc` 与 `--cxx`。调用 C 时，`-o` 指向整个应用目录，默认扩展名为 `.web`。用可重复的 `--web-resource FILE` 添加外部字体等资源，按基名访问。部署时保留整个目录，含 `resources.json`。用 ES 模块导入 `app.mjs` 的默认函数，传入包含显示名的 `argv` 和同步消费字节的 `write(fd, bytes)`，等待其返回退出码。托管引用由引擎管理，线性内存中的数据地址宽 32 位。
 
 ## 选择输入形式
 
