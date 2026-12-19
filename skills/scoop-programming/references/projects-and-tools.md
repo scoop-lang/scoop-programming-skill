@@ -5,6 +5,12 @@
 
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
 
+## Wasm GC
+
+安装 `wasm32-unknown-wasmgc` 后可运行 `scoop run app --target wasm32-unknown-wasmgc --release`。运行与测试需支持 Wasm GC 和标准异常处理的 Node.js，例如 Node 26。纯 Scoop 应用默认输出 `.wasm`。支持 Wasm C 互操作的工具链用 Emscripten 编译选中的 C 源，按需链接 SDK 数学库。通过 PATH 提供 emcc 和 C++ 所需的 em++，也可以显式传 `--cc` 与 `--cxx`。调用 C 时，`-o` 指向整个应用目录，默认扩展名为 `.web`。用可重复的 `--web-resource FILE` 添加外部字体等资源，按基名访问。部署时保留整个目录，含 `resources.json`。用 ES 模块导入 `app.mjs` 的默认函数，传入包含显示名的 `argv` 和同步消费字节的 `write(fd, bytes)`，一次性程序返回退出码。托管引用由引擎管理，线性内存中的数据地址宽 32 位。
+
+浏览器 UI 通过同一个 `app.mjs` 默认函数挂载。页面给 HTML 画布明确的 CSS 宽高，调用 `const app = await run({ canvas, write })`。Scoop 侧用 `runUiApplication`，直接对接窗口事件时用 `mountWindow`。返回值为数字表示应用已退出。挂载成功后页面持有该对象，移除画布时调用 `app.close()` 并等待 `app.done` 取得退出码或错误。每实例一个画布，逻辑坐标使用 CSS 像素。宿主处理 DPR、按需绘制、输入法和语义节点。为文字界面用 `--web-resource` 提供所需字体，通过 HTTP 部署整个目录。
+
 ## 选择输入形式
 
 | 形式         | 入口与规则                                                                                                                      |
