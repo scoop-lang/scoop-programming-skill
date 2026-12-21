@@ -1,9 +1,29 @@
 # 项目、依赖与 CLI
 
-发行工具链提供 `scoop.core` 和 `scoop.test`。在 `Cone.toml` 中给 `scoop.std`、`scoop.platform` 和其他普通库声明版本，PM 查不到符合要求的产物时使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoop-install target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoop-install target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
+发行工具链提供 `scoop.core` 和 `scoop.test`。在 `Cone.toml` 中给 `scoop.std`、`scoop.platform` 和其他普通库声明版本，PM 查不到符合要求的产物时使用项目或用户配置的 registry，缺省为 `https://registry.scoop-lang.org/`。用 `scoopup target list` 查看当前版本提供的目标，`target list --installed` 只列本机已装的目标。用 `scoopup target add <triple>` 安装目标、随附 SDK 及该目标支持的 profiling 变体。采用共享目标清单的版本在各宿主上提供相同的可安装集合。交叉构建时给 `scoop build` 指定 `--target <triple>`。MinGW 两种 CRT 各带自己的 SDK，MSVC、Apple 或 Linux 目标还可能需要外部 SDK 或工具。运行、测试和 PGO 采集需要能执行目标程序的环境。
 
 
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
+
+## ARMv7 Linux 和 WASI
+
+从 Scoop 0.1.6 开始，四种宿主都可逐项安装这五个目标。先用 `scoopup target list` 确认所选版本有需要的目标。Windows 把下面的 `scoop` 换为 `sco`。
+
+```sh
+scoopup target add wasm32-wasip3
+scoop run . --release --target wasm32-wasip3 -- hello
+scoop test . --release --target wasm32-wasip3
+```
+
+三个 WASI 目标的 C 开发文件随包提供。Preview 1 选 `wasm32-wasip1`，产物是核心模块。WASI 0.2 和 0.3 分别选 `wasm32-wasip2`、`wasm32-wasip3`，产物是命令组件。源码条件可写 `when = { os = "wasi", env = "p3" }`，对应的其他环境值为 `p1`、`p2`。运行和测试需要 PATH 中的 Wasmtime，推荐 52.0.0。驱动会为 P3 启用异步组件选项。没有运行器时可以执行 `scoop test . --release --target wasm32-wasip3 --no-run` 检查测试程序能否链接。
+
+```sh
+scoopup target add armv7-unknown-linux-musleabihf
+scoop build . --release --target armv7-unknown-linux-musleabihf --native-sysroot "$ARMHF_MUSL_SYSROOT" -o app
+qemu-arm ./app
+```
+
+ARMv7 Linux 需要外部 armhf C 开发目录，含对应 libc、头文件、启动对象和 libgcc。musl 使用 64 位时间，默认静态链接，追加 `--link-mode dynamic` 生成动态 PIE。glibc 使用 `armv7-unknown-linux-gnueabihf` 和匹配的 GNU 开发目录。动态程序在 Linux 上可用 `qemu-arm -L "$ARMHF_SYSROOT" ./app` 选择与构建匹配的加载器。按架构和 libc 选择源码时用 `when = { arch = "armv7", os = "linux", env = "musl" }` 或将环境改为 `gnu`。详见[安装与 SDK 说明](https://github.com/scoop-lang/scoop/blob/main/scripts/distribution/README.md#armv7-linux-和-wasi)。
 
 ## Wasm GC
 
@@ -153,7 +173,7 @@ bin = "report"
 subcommand = "report"
 ```
 
-给 generator 单独设置 `[tool.install]` 下的 `generator = "example.app.codegen"` 后，使用方可写 `@GenerateWith("example.app.codegen", …)`。编译器依次查找显式 `--generator NAME=PATH`、内置 generator 和 `$SCOOP_HOME/generators`。用户子命令位于 `$SCOOP_HOME/commands`。只安装表中列出的入口，同包重装会移除不再声明的入口。工具链本身由 `scoop-install` 管理。
+给 generator 单独设置 `[tool.install]` 下的 `generator = "example.app.codegen"` 后，使用方可写 `@GenerateWith("example.app.codegen", …)`。编译器依次查找显式 `--generator NAME=PATH`、内置 generator 和 `$SCOOP_HOME/generators`。用户子命令位于 `$SCOOP_HOME/commands`。只安装表中列出的入口，同包重装会移除不再声明的入口。工具链本身由 `scoopup` 管理。
 
 ## 按目的选择命令
 
@@ -177,7 +197,7 @@ HarmonyOS ARM64 的目标是 `aarch64-unknown-linux-ohos`，源码条件使用 `
 
 `scoop hmos new counter --group dev.example` 创建 native-app 和 `hmos/` 中的 ArkTS / NAPI 宿主。设置 `SCOOP_HMOS_HOME` 为 Command Line Tools 根后，用 `scoop hmos build --no-sign` 构建 unsigned HAP，`scoop hmos run --no-sign --device <hdc-id>` 在允许 unsigned HAP 的模拟器安装和启动；真机在 `hmos/build-profile.json5` 配置正常开发签名，省略 `--no-sign`。Windows 使用 `sco hmos`。当前 Hvigor 要求宿主工程路径使用受支持的 ASCII 字符，可以包含空格。默认 `--template counter` 由 ArkTS 显示界面、Scoop 返回计数；`--template ui` 使用 Scoop UiHost、组件、shadcn 与窗口异步桥，需要同目标 GUI 组件。UI 的 `src/app.scoop` 编辑组件与状态，`src/host.scoop` 和 ArkTS 宿主处理窗口、XComponent、输入及配置。DevEco 的模块构建调用相同的 Scoop 更新任务。`generate` 仅更新集成文件，保留作者源码与签名配置；完整环境和命令见 [scoop-hmos](https://github.com/scoop-lang/scoop/blob/main/tooling/scoop-hmos/README.md)。
 
-在 Apple Silicon Mac 上运行 `scoop-install component add ios` 安装设备和模拟器的系统库、UI 及运行时。用 `scoop ios new counter --group dev.example` 创建带 Swift UIKit 宿主的 `native-app`，打开 `counter/ios/App.xcodeproj` 选择模拟器并按 ⌘R。初始界面是 Liquid Glass 计数器，修改 `src/app.scoop` 即可调整布局、主题和点击行为。在成员目录运行 `scoop ios build` 可取得 `.app`，`scoop ios run --simulator <UDID>` 和 `scoop ios run --device <UDID>` 可安装并启动，后者需要 Xcode 开发签名。已有成员用 `scoop ios generate` 更新工程。在 `ios/Host/AppDelegate.swift` 初始化 Scoop，在 `ios/Host/SceneDelegate.swift` 处理 UIKit 场景事件。Swift 通过 `import ScoopApp` 调用 C 接口，应用回调声明在 `ios/Bridge/AppApi.h`，签名与显示名称使用 xcconfig。所选 SDK 决定目标 `aarch64-apple-ios-sim` 或 `aarch64-apple-ios`。`when = { os = "ios" }` 选择两者，加上 `env = "simulator"` 只选择模拟器。每个子命令均提供 `--help`。
+在 Apple Silicon Mac 上运行 `scoopup component add ios` 安装设备和模拟器的系统库、UI 及运行时。用 `scoop ios new counter --group dev.example` 创建带 Swift UIKit 宿主的 `native-app`，打开 `counter/ios/App.xcodeproj` 选择模拟器并按 ⌘R。初始界面是 Liquid Glass 计数器，修改 `src/app.scoop` 即可调整布局、主题和点击行为。在成员目录运行 `scoop ios build` 可取得 `.app`，`scoop ios run --simulator <UDID>` 和 `scoop ios run --device <UDID>` 可安装并启动，后者需要 Xcode 开发签名。已有成员用 `scoop ios generate` 更新工程。在 `ios/Host/AppDelegate.swift` 初始化 Scoop，在 `ios/Host/SceneDelegate.swift` 处理 UIKit 场景事件。Swift 通过 `import ScoopApp` 调用 C 接口，应用回调声明在 `ios/Bridge/AppApi.h`，签名与显示名称使用 xcconfig。所选 SDK 决定目标 `aarch64-apple-ios-sim` 或 `aarch64-apple-ios`。`when = { os = "ios" }` 选择两者，加上 `env = "simulator"` 只选择模拟器。每个子命令均提供 `--help`。
 
 Swift 和 Objective-C 宿主都可从 C 模块调用 `scoop_app_init`，再持有返回的函数表和 context。自绘窗口在 `appInit` 创建 `scoop.window.ios.UIKitApplication`，由场景代理转发连接和断开，在 `SceneConnected` 接收窗口。用 `SurfaceHost.attach(window, content)` 挂载 Skia 绘制内容，场景失活和恢复继续使用同一个根。需要向独立宿主分发二进制时，可将设备与模拟器 framework 组装为 XCFramework。[双向调用与 XCFramework 示例](https://github.com/scoop-lang/scoop/blob/main/tests/ios-native-app/README.md)
 
