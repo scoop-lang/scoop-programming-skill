@@ -68,7 +68,7 @@ scoop example start/cone --format json
 
 需要库能力时先检查 core 与现有依赖。缺少能力时用 `scoop pm search 关键词 --json` 搜索 registry，必要时换关键词或加 `--category`、`--target`。用 `scoop pm info group:name --json` 比较用途、版本与平台，再用 `scoop pm add` 添加选定的直接依赖。包名、版本、import 和签名都要从查询结果确认。
 
-按[库与 API 查找](references/libraries.md#查找顺序)在项目中生成含依赖的声明文档，运行 `scoop doc . --output-dir target/docs`，再用 `scoop api --docs target/docs search 名称` 和 `show` 确认真实声明及资源生命周期。安装根只含部分库，参考资料列举的库也只是示例。改写 Option/Result 分支前先查已有组合操作，注意返回形状和 fallback 的求值时机。
+按[库与 API 查找](references/libraries.md#查找顺序)核对声明、导入路径和资源生命周期。用 `scoop api search 名称` 查工具链随附的声明。项目依赖已解析时，用 `scoop api --project . search 名称` 和 `scoop api --project . show 符号` 按锁定版本生成文档并查询。项目外可用 `scoop api --package group:name:version show 符号` 查已缓存的库。改写 Option/Result 分支前先查已有组合操作，注意返回形状和 fallback 的求值时机。
 
 需要当前位置的类型、成员或调用签名时，检查所选工具链的 `scoop-lsp query --help`，按[语言服务查询](references/projects-and-tools.md#语言服务查询)使用 hover、completion、signature 等入口。它按当前 Cone 和依赖回答。文档没有记录的行为继续核对同版源码和测试。
 
