@@ -12,21 +12,33 @@
 
 ## 查找顺序
 
-1. 检查 core、项目的直接依赖、`Cone.lock` 和已有源码。用 `scoop api search` 查随附的 core/test 声明，用项目生成的文档查其他已有依赖。示例主题可补充用法。
+1. 检查 core、项目的直接依赖、`Cone.lock` 和已有源码。用 `scoop api search 名称` 查随附的 core/test 声明，用 `scoop api --project . search 名称` 查项目及其生产依赖。用相同的文档来源执行 `show`，按名称或限定名读重载和说明。
 2. 缺少库时用 `scoop pm search`。分别试用途、技术名称、中文和英文关键词，例如 `scoop pm search 数据库`、`scoop pm search sqlite`、`scoop pm search "http client"`。多个词须同时命中。用 `--category database` 和 `--target aarch64-apple-darwin` 缩小范围。结果少时去掉筛选或单独搜每个词，旧包可能没有关键词。
 3. 从返回的 `packages` 选取 `kind = library` 的候选，复制其 `coordinate` 给 `scoop pm info`。看 `metadata` 中的说明、文档与许可证，检查 `package.versions` 中每个版本的撤回状态和适用平台。跨目标项目逐一核对。平台信息只描述该版本自己的声明，实际依赖选择以 PM 求解和项目锁为准。
-4. 用 `scoop pm add` 将确认过的包、版本要求和来源加入目标 Cone。编写调用前运行 `scoop doc . --output-dir target/docs`，包含项目依赖，保留默认的依赖文档生成。工具链安装根不提供所有第三方库源码。用 `scoop api --docs target/docs search` 查名称，再用 `show` 读重载、类型与说明。跨目标时在 doc 生成阶段选择应用的 `--target`。
+4. `scoop pm add` 只编辑依赖声明。添加依赖后用 `scoop pm resolve` 解析版本并准备源码。已有有效锁文件但缺包时用 `scoop pm fetch`。跨目标时给 PM 和 `scoop api` 指定同一个 `--target`。
 5. 查询加 `--format json` 可读取 signature、receiver、可见性、documentation、source 和 imports。按 imports 的 coordinate 核实直接依赖，按 path 确定实际导入名称。关键字或含空格的名称要用反引号。文档里的 `…` 省略了默认表达式。文档未记录的行为可从同版源码、测试或最小实验确认。随后实现调用，构建并运行相关测试。
 
-下例在本机 registry 已发布 `scoop:scoop.json:0.1.0`，应用根中有可编译的 `Cone.toml` 和入口。使用其他 registry 时按查询结果替换来源、坐标和版本。
+### 选择文档来源
+
+先用 `scoop api --help` 确认是否支持 `--project`、`--package` 和 `refresh`。它们从 [scoop-api 0.1.1](https://github.com/scoop-lang/scoop-api#readme) 起提供，支持独立子命令的工具链可用 `scoop install scoop:scoop-api` 安装或更新。生成文档可能编译依赖和运行生成器，只对信任的项目与包使用。
+
+- **查项目实际使用的版本**。用 `--project .` 或传入成员目录、`Cone.toml`。按 `scoop doc --frozen` 增量生成，PM 不联网、不改项目锁文件。工作区选中多个成员时指定一个成员目录。用 `--cone` 在结果中筛选库名或完整坐标，包括重导出方。
+- **批量查询同一份文档**。运行 `scoop api refresh --format json`，取返回的 `docs` 路径传给 `scoop api --docs <路径> search 名称`。省略项目路径时从当前目录查找。刷新不会改变默认查询位置。已有站点可直接用 `--docs` 只读查询。
+- **项目外或项目暂时无法编译**。用 `scoop api --package scoop:scoop.json:0.1.1 show parse --receiver Json`。需要精确坐标、用户默认 registry 的离线索引和本地依赖。独立 Cone 只展示所选库及其重导出，传递依赖版本可能与项目不同。单文件程序也可用这种方式查已缓存的库。
+
+`--docs`、`--project` 和 `--package` 互斥。已有旧版阅读器时，可以运行 `scoop doc . --output-dir target/docs`，再用 `scoop api --docs target/docs search 名称`。查询依赖时保留默认的依赖文档生成。
+
+### 核对 JSON 声明
+
+下例在已有可编译入口的应用根目录执行，使用官方 registry 中的 `scoop:scoop.json:0.1.1`。其他项目按实际需求选择来源、坐标和版本。
 
 ```sh
-scoop pm search json --registry local --json
-scoop pm info scoop:scoop.json --registry local --json
-scoop pm add scoop:scoop.json --version '=0.1.0' --registry local
-scoop doc . --output-dir target/docs
-scoop api --docs target/docs search Json.parse
-scoop api --docs target/docs show scoop.json.Json.parse
+scoop pm search json --json
+scoop pm info scoop:scoop.json:0.1.1 --json
+scoop pm add scoop:scoop.json --version '=0.1.1'
+scoop pm resolve
+scoop api --project . search Json.parse
+scoop api --project . show scoop.json.Json.parse --format json
 ```
 
 该版本的声明为 `public fun parse(text: String): JsonValue`。按声明文档导入 `scoop.json.Json`，在当前应用的 package 声明后编写调用。
@@ -161,7 +173,9 @@ macOS 由 NSVisualEffectView 合成，Windows 按真实 HWND 查询 DWM Desktop 
 
 ## JSON 与 DTO
 
-从 `json/typed` 复制实际的 companion 声明：
+在 manifest 项目中使用 `@GenerateWith("scoop.codec", …)` 时，把生成器声明为使用方的[构建依赖](projects-and-tools.md#声明依赖与-package)。可运行 `scoop pm add scoop:scoop-codec-generator --purpose build --version 0.1.0`，再用 `scoop pm resolve` 更新锁文件。普通的 `Json.parse` 调用无需派生 codec。
+
+以下 companion 声明采用 `json/typed` 的写法。
 
 ```scoop
 struct User(val name: String, val note: String? = None) {

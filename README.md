@@ -26,6 +26,8 @@ npx skills add ~/repos/scoop-programming-skill -a codex
 
 编译和运行程序需要单独安装 [Scoop 工具链](https://github.com/scoop-lang/scoop/blob/main/scripts/distribution/README.md)。在 macOS 或 Linux 上用 `scoop --version` 确认命令可用，在 Windows 上用 `sco --version`。
 
+需要查询项目依赖或已缓存库时，用 `scoop api --help` 检查是否有 `--project` 和 `--package`。这两个选项从 [scoop-api 0.1.1](https://github.com/scoop-lang/scoop-api#readme) 起提供。在支持独立子命令的工具链上可用 `scoop install scoop:scoop-api` 安装或更新，Windows 用 `sco install scoop:scoop-api`。
+
 在 Codex 中可以这样开始任务。
 
 > 使用 $scoop-programming 写一个统计文本行数的命令行程序，测试空文件和末行没有换行符的情况。
