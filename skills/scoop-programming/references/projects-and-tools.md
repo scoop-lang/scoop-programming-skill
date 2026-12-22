@@ -65,7 +65,7 @@ scoop pm search sqlite --refresh
 - 无需项目即可运行。显式 `--registry local` 或 `--registry <URL>` 优先，缺省依次取项目、用户配置和官方 registry。包缓存可用 `--package-cache-dir` 或 `SCOOP_PACKAGE_CACHE_DIR` 指定。
 - 对候选运行 `scoop pm info group:name`，也能用 `scoop pm info group:name:version --json` 查精确版本。搜索和无版本详情默认选择未撤回的最高稳定版，其次选预发布版。搜索指定平台后可能选到不同版本，查详情时带上实际选中的版本。两条命令都不会安装依赖或改项目文件。
 - JSON 中检查 `index.status` 和 `index.stale`，详情另有 `detail`。HTTP 响应决定缓存有效期，`--refresh` 主动检查，`--offline` 只用本机已有的文件。遇到 `fallback` 或过期快照时，说明结果可能滞后。离线详情需要曾经获取过对应版本的详情文件。发生读取错误时先排查 registry 配置和连通性，不能据此认定没有合适的包。
-- 选定版本后用 `scoop pm add group:name --version '=1.2.3'`，按需要显式指定同一 `--registry` 和成员 `-p group:name`。该命令编辑依赖声明。用包含依赖的 `scoop doc . --output-dir target/docs` 及 `scoop api --docs target/docs` [核对 API 和导入路径](libraries.md#查找顺序)。最后运行构建和相关测试。
+- 选定版本后用 `scoop pm add group:name --version '=1.2.3'`，按需要显式指定同一 `--registry` 和成员 `-p group:name`。该命令只编辑依赖声明。用 `scoop pm resolve` 准备依赖后，用 `scoop api --project .` 的 `search` 和 `show` [核对 API 和导入路径](libraries.md#查找顺序)。最后运行构建和相关测试。
 
 ## 声明依赖与 package
 
@@ -94,6 +94,13 @@ kind = "executable"
 
 [test-dependencies]
 "scoop:scoop.test" = "0.1.0"
+```
+
+代码生成器放在使用方的 `[build-dependencies]` 中。以派生 JSON codec 为例，`scoop.json` 仍是普通依赖，生成器按宿主平台构建，不需要全局安装。
+
+```toml
+[build-dependencies]
+"scoop:scoop-codec-generator" = "0.1.0"
 ```
 
 - 普通 manifest 默认依赖 core；std 与其他使用的库需显式声明。`"1.2.3"` 是 caret 兼容范围，`"=1.2.3"` 才是精确版本，也可使用 tilde 或比较约束；不支持 `latest`。PM 在一个程序的完整依赖图中为每个 `group:name` 选择一个版本，默认保留有效 lock，新选择优先最新兼容版本。
@@ -173,7 +180,7 @@ bin = "report"
 subcommand = "report"
 ```
 
-给 generator 单独设置 `[tool.install]` 下的 `generator = "example.app.codegen"` 后，使用方可写 `@GenerateWith("example.app.codegen", …)`。编译器依次查找显式 `--generator NAME=PATH`、内置 generator 和 `$SCOOP_HOME/generators`。用户子命令位于 `$SCOOP_HOME/commands`。只安装表中列出的入口，同包重装会移除不再声明的入口。工具链本身由 `scoopup` 管理。
+给 generator 单独设置 `[tool.install]` 下的 `generator = "example.app.codegen"` 后，使用方可写 `@GenerateWith("example.app.codegen", …)`。显式 `--generator NAME=PATH` 优先于同名构建依赖。没有绑定时还可从 `$SCOOP_HOME/generators` 查找已安装的生成器。用户子命令位于 `$SCOOP_HOME/commands`。只安装表中列出的入口，同包重装会移除不再声明的入口。工具链本身由 `scoopup` 管理。
 
 ## 按目的选择命令
 
@@ -189,7 +196,9 @@ subcommand = "report"
 | 执行         | `scoop run . --release -- Alice --count 2`     | `--` 后原样传给程序。程序的 `--help` 也放在分隔符后。                                |
 | 测试         | `scoop test . --release`                       | 编译并运行 manifest Cone 的测试，测试依赖放在 `[test-dependencies]`。需要独占 Application 的测试方法使用 `@Test(useProcess = true)`。              |
 | 选择测试     | `scoop test . --release --filter "zero count"` | 按完整测试名称的子串筛选；`--list` 列举含忽略原因的全部匹配用例，`--ignored` 只选被忽略的用例，`--no-run` 仅构建，`--nocapture` 显示输出。 |
-| API 文档     | `scoop doc . --no-deps --deny-doc-warnings`    | 生成所选根的离线文档；多根可同时传入，`--output-dir` 选择站点位置。                  |
+| 查项目依赖   | `scoop api --project . show Json`              | 按锁定版本增量生成并查询。也可[查缓存库或已有站点](libraries.md#选择文档来源)。 |
+| 刷新项目文档 | `scoop api refresh . --format json`            | 返回 `docs`、`target` 和 `coneCount`，站点位于成员的 `target/scoop-api/<目标>`。 |
+| 只生成根文档 | `scoop doc . --no-deps --deny-doc-warnings`    | 排除依赖。多根可同时传入，`--output-dir` 选择站点位置。 |
 
 普通应用验证使用 release，已有项目的明确 profile 要求优先。选择其他 target 时先确认工具包及 native 环境确实支持它，使用 `--target <triple>`，不从规划文档推断已支持的平台。
 
