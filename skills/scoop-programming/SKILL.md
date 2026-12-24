@@ -92,6 +92,8 @@ scoop run . --release -- Ada
 
 上例最后的 `Ada` 是程序参数，按实际程序修改。单文件用 `scoop fmt main.scoop`、`scoop check main.scoop --release`、`scoop run main.scoop --release`；library 用 `scoop build . --release` 和所属 Cone 测试验证。`scoop check` 完成前端检查，不证明后端、native 链接或运行成功；`--tests` 也不验证生产 main。
 
+Android 11 起的 ARM64 应用使用 [Android ARM64](references/projects-and-tools.md#android-arm64) 目标。先确认产物是设备命令行程序还是由 Activity 加载的 `native-app`。需要从 Scoop 调用桌面 Java 或 Android ART 时，按 [JNI 和 Android 窗口](references/libraries.md#jni-和-android-窗口) 处理线程、引用及异常。
+
 交叉编译 ARMv7 Linux 或 WASI 时，先确认目标已安装，再按[目标与运行环境](references/projects-and-tools.md#armv7-linux-和-wasi)选择硬浮点 C sysroot 或 Wasmtime。分清 WASI 命令与需要 Node.js 或浏览器的 Wasm GC 程序。
 
 ARM64 Linux 上的 `scoop build . --release` 默认生成 glibc 程序。准备 musl 目标的基础库后，用 `scoop build . --release --target aarch64-unknown-linux-musl` 构建静态可执行文件，追加 `--link-mode dynamic` 可生成使用 musl loader 的动态程序。带 C++ 原生依赖的应用选择 GNU 目标。

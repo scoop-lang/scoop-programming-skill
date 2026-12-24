@@ -1,0 +1,23 @@
+name: Skill discovery
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - name: Discover the Scoop skill using the documented CLI
+        run: |
+          npx --yes skills@1.12.2 add . --list | tee "$RUNNER_TEMP/skills.txt"
+          grep -E "[[:space:]]scoop-programming[[:space:]]*$" "$RUNNER_TEMP/skills.txt"
