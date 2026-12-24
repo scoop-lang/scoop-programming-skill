@@ -19,5 +19,5 @@ jobs:
           node-version: '26'
       - name: Discover the Scoop skill using the documented CLI
         run: |
-          npx --yes skills@1.12.2 add . --list | tee "$RUNNER_TEMP/skills.txt"
+          FORCE_COLOR=0 npx --yes skills@1.12.2 add . --list | tee "$RUNNER_TEMP/skills.txt"
           grep -E "[[:space:]]scoop-programming[[:space:]]*$" "$RUNNER_TEMP/skills.txt"
