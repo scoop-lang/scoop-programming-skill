@@ -5,6 +5,26 @@
 
 所有命令沿用主 skill 选中的 `scoop` 和 sysroot。选项细节以该版本的 `<command> --help` 为准。
 
+使用 Scoop 0.1.10 时，如果 registry 索引报 `E2120` 并提示不认识 `aarch64-linux-android`，请先升级到 0.1.11 或更新版本。桌面工程同样会读取索引中的目标清单，指定旧的包版本也可能遇到此错误。
+
+## Android ARM64
+
+从 Scoop 0.1.11 开始，`aarch64-linux-android` 生成 Android API 30 起可用的 ARM64 机器码。macOS 和 Windows 等使用大小写不敏感文件系统的宿主需要 Scoop 0.1.12 或更高版本，以避免 NDK 头文件重名。Android 11 及以上版本共用一个 API 30 基线目标，系统新 API 由平台适配层在运行时判断。安装目标包即可获得与 Scoop LLVM 配套的目标 SDK。Android SDK 的 adb、打包工具和模拟器按需安装。Windows 把下方的 `scoop` 换成 `sco`。
+
+```sh
+scoopup target add aarch64-linux-android
+scoop build hello.scoop --release --target aarch64-linux-android -o hello
+adb push hello /data/local/tmp/hello
+adb shell chmod 755 /data/local/tmp/hello
+adb shell /data/local/tmp/hello
+```
+
+Android 真机与 ARM64 模拟器使用同一目标。Cone 的匹配项为 `when = { os = "android", arch = "aarch64", env = "bionic" }`。要共用 Linux 源码，显式为两者选择相应文件。不要直接引入依赖 glibc 的接口。系统图形、权限、文件目录由 Android 宿主提供。
+
+Activity 应用使用 `kind = "native-app"` 和 `appInit(hostApi: Ptr<Unit>, outAppApi: Ptr<Unit>)`。用 `scoop build . --release --target aarch64-linux-android --soname libscoop_app.so -o libscoop_app.so` 生成共享库，和 JNI 桥一起打包到 APK 的 `lib/arm64-v8a/`。在普通 JNI 调用中初始化，首次成功保存函数表，Activity 重建时复用。Android 工程的 `minSdk` 至少为 30。新系统能力在宿主和原生适配层检查可用性，避免旧系统装载时遇到缺失的强引用。APK 和 ELF 都要满足页对齐要求。
+
+分别汇报交叉编译、安装、启动和操作测试结果。使用 `adb shell getprop ro.build.version.sdk` 和 `adb shell getconf PAGE_SIZE` 记录实际运行环境。[目标说明与设备验证](https://github.com/scoop-lang/scoop/blob/main/docs/android/README.md)
+
 ## ARMv7 Linux 和 WASI
 
 从 Scoop 0.1.6 开始，四种宿主都可逐项安装这五个目标。先用 `scoopup target list` 确认所选版本有需要的目标。Windows 把下面的 `scoop` 换为 `sco`。
