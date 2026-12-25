@@ -7,7 +7,7 @@
 
 ## Android ARM64
 
-从 Scoop 0.1.11 开始，`aarch64-linux-android` 生成 Android API 30 起可用的 ARM64 机器码。安装目标包即可获得与 Scoop LLVM 配套的目标 SDK。Android SDK 的 adb、打包工具和模拟器按需安装。Windows 把下方的 `scoop` 换成 `sco`。
+从 Scoop 0.1.11 开始，`aarch64-linux-android` 生成 Android API 30 起可用的 ARM64 机器码。macOS 和 Windows 等使用大小写不敏感文件系统的宿主需要 Scoop 0.1.12 或更高版本，以避免 NDK 头文件重名。Android 11 及以上版本共用一个 API 30 基线目标，系统新 API 由平台适配层在运行时判断。安装目标包即可获得与 Scoop LLVM 配套的目标 SDK。Android SDK 的 adb、打包工具和模拟器按需安装。Windows 把下方的 `scoop` 换成 `sco`。
 
 ```sh
 scoopup target add aarch64-linux-android
