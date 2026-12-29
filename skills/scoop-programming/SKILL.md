@@ -56,6 +56,7 @@ scoop example start/cone --format json
 | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | 单文件、依赖、多文件项目             | `start/hello`、`start/single-file`、`start/cone`                                                   |
 | 值、Option、模式匹配、闭包、公开 API | `language/overview`、`language/option`、`language/enum`、`language/lambdas`、`language/visibility` |
+| 效应行、任务绑定、回调与入口检查     | `language/effects`、[静态效应与任务绑定](references/language.md#静态效应与任务绑定)                |
 | Unicode 文本与集合                   | `text/strings`、`collections/list`、`collections/map`                                              |
 | 文件、进程、环境与 JSON              | `io/files`、`io/resources`、`io/processes`、`io/environment`、`json/typed`                         |
 | 计算与展示、终端与界面状态           | `apps/file-report`、`terminal/output`、`ui/state`                                                  |
@@ -65,6 +66,8 @@ scoop example start/cone --format json
 ## 写出符合 Scoop 规则的程序
 
 首次编写或移植 Scoop 代码前，阅读[语言差异](references/language.md)，尤其是 `Option`、f-string、值类型更新、显式可见性和闭包捕获。不要直接套用 Kotlin 的 `null`、`data class`、`copy`、协程库或 Java API。
+
+可执行程序的 `main` 允许普通行为标记。必须满足 `required effect` 和载荷效应的绑定需求，可能逸出的异常默认触发 `W1130`。需要严格限制时显式写 `!{}`。原生应用 DLL 的 `appInit` 始终要求空行。
 
 需要库能力时先检查 core 与现有依赖。缺少能力时用 `scoop pm search 关键词 --json` 搜索 registry，必要时换关键词或加 `--category`、`--target`。用 `scoop pm info group:name --json` 比较用途、版本与平台，再用 `scoop pm add` 添加选定的直接依赖。包名、版本、import 和签名都要从查询结果确认。
 

@@ -71,6 +71,15 @@ scoop pm new --workspace my-workspace
 
 可执行入口是一个顶层、非泛型、非 suspend 的 `main`，参数为无参数或单个 `Array<String>`，返回 Unit 或 Int。**`args[0L]` 是程序启动路径，用户参数从 `args[1L]` 开始**，不同于 Kotlin／Java；无用户参数时仍有第 0 项。`cli/options` 的 `parseCommandLine(args)` 接受这份完整 argv。返回 Int 可指定退出码。
 
+程序入口默认报告可能逸出异常的 `W1130` 告警。要让当前 Cone 的检查和构建在这种情况下失败，在 `Cone.toml` 中加入以下配置。
+
+```toml
+[diagnostics]
+unhandled-throw = "error"
+```
+
+该设置不放宽必需绑定、`required` 标记和显式效应契约的检查。原生应用的 `appInit` 要求空行。
+
 ## 搜索包和查看详情
 
 ```sh
@@ -92,7 +101,7 @@ scoop pm search sqlite --refresh
 单文件的额外依赖写在首个语言 token 之前：
 
 ```scoop
-//! dep: scoop:scoop.json:0.1.0
+//! dep: scoop:scoop.json:0.1.3
 
 import scoop.json.*
 ```
@@ -304,6 +313,8 @@ scoop-lsp query diagnostics src/main.scoop --format json
 scoop-lsp query code-actions src/main.scoop --line 8 --column 12 --format json
 scoop-lsp query symbols src/main.scoop
 ```
+
+用 `hover` 检查当前函数显式写出的效应行和 `using` 需求。跨 Cone 调用显示可用的发布契约。`Published call` 表示本次调用的行，`argument 1`、`result` 分别指向参数和返回值将来被调用时的行。编辑中的声明可能尚无正文推导结果，用 `scoop check . --release` 验证完整程序。
 
 `scoop-lsp query --format json` 使用 `schema: 2`。查询失败的 `error.code` 是诊断规则编号；进程退出码仍由进程状态表示。
 
