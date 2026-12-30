@@ -67,7 +67,9 @@ scoop example start/cone --format json
 
 首次编写或移植 Scoop 代码前，阅读[语言差异](references/language.md)，尤其是 `Option`、f-string、值类型更新、显式可见性和闭包捕获。不要直接套用 Kotlin 的 `null`、`data class`、`copy`、协程库或 Java API。
 
-可执行程序的 `main` 允许普通行为标记。必须满足 `required effect` 和载荷效应的绑定需求，可能逸出的异常默认触发 `W1130`。需要严格限制时显式写 `!{}`。原生应用 DLL 的 `appInit` 始终要求空行。
+从 Scoop 0.2.0-alpha.2 起，普通抽象接口方法和只读回调属性优先省略效应行，让编译器[按实例推导](references/language.md#接口与回调的效应推导)。需要统一约束所有实现或限制回调时再写上界。已有的 `!{}` 承诺空行，删去前先确认调用方是否依赖这项保证。
+
+可执行程序的 `main` 允许普通行为标记。必须满足 `required effect` 和载荷效应的绑定需求，可能逸出的异常默认触发 `W1130`。原生应用 DLL 的 `appInit` 始终要求空行。
 
 需要库能力时先检查 core 与现有依赖。缺少能力时用 `scoop pm search 关键词 --json` 搜索 registry，必要时换关键词或加 `--category`、`--target`。用 `scoop pm info group:name --json` 比较用途、版本与平台，再用 `scoop pm add` 添加选定的直接依赖。包名、版本、import 和签名都要从查询结果确认。
 

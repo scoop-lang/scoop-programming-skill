@@ -59,7 +59,35 @@ fun greeting(name: String?): String =
 
 ## 静态效应与任务绑定
 
-从 `scoop example language/effects` 查看完整程序。效应行描述一次求值可能向外传播的行为。有正文时通常让编译器推导。需要限制公开契约时显式写出上界。
+效应行描述一次求值可能向外传播的行为。有正文的函数通常省略效应行。例如 `fun <T> invokeNow(block: () -> T): T = block()` 会传播实际回调的效应。只保存或返回回调时，先计算创建它的表达式，等调用回调时才计入它的正文。
+
+### 接口与回调的效应推导
+
+从 Scoop 0.2.0-alpha.2 起，普通接口的抽象方法可以按接收者分别推导效应行。用 `scoop example language/effects` 查看同一接口的两个实例如何分别传播绑定需求和异常。
+
+```scoop
+interface Reader {
+    public fun read(): String
+}
+
+class Loader(val reader: Reader) {
+    fun load(): String = reader.read()
+}
+
+class Button(val action: () -> Unit) {
+    fun click() = action()
+}
+
+fun makeButton(action: () -> Unit): Button = Button(action)
+```
+
+- `Reader.read` 是无正文、无显式契约的普通方法。如果内存实现返回常量，磁盘实现声明 `!{Blocking}`，那么 `Loader(memory).load()` 的行为空，`Loader(disk).load()` 传播 `Blocking`。各方法独立推导，分支合流时按方法取并。参数转发、工厂返回、只读属性和绑定方法引用可以保留这种关系，跨 Cone 也适用。
+- `makeButton` 只保存回调。两个按钮各自在 `click()` 时传播传入回调的行。只读属性即使写成 `val action: () -> Unit = { save() }`，也能从初始化式推导行。显式写出的限制仍要满足，包括类型别名里的限制。
+- 私有回调 `var` 只有在编译器能看到全部写入时，才按初值和所有赋值取并。可选回调的 `None` 不增加调用效应。不能只看最后一次赋值。外部可写的回调如需限制，在属性类型上写出允许的行。
+- 需要所有实现共同保证时，在接口方法上写 `!{}`、其他上界或 `forbids`。例如声明 `read(): String !{Blocking}` 后，通过接口调用就按这个上界检查，即使传入的是内存实现。有默认实现的方法也沿用接口契约。对照 `language/interfaces` 和 `language/generics`，后者通过 `T : Named` 调用方法，依赖接口明确给出的空行保证。
+- 无正文的高阶接口方法要关联回调与调用的效应时，显式写 `fun <effect E> invoke(next: () -> String !E): String !{Trace, ..E}`。每次调用独立推导 `E`。覆写可以重命名行参数，不能收紧允许的回调或扩大输出行。外部函数没有可供推导的正文，调用方需要的保证应写在声明上。
+
+### 显式约束与任务绑定
 
 ```scoop
 effect RequestId(String)
@@ -76,18 +104,17 @@ fun label(): String !{} = handle(RequestId("r42")) {
 }
 ```
 
-`requestId()` 要求当前任务提供 `RequestId`。入口参数 `id` 的类型为 `String`，在进入正文前读取一次。调用 `invokeNow` 时，回调的需求代入 `E` 并传播给调用者。`label` 在实际调用外层提供值，因此它的调用者无需再提供该绑定。
+`requestId()` 要求当前任务提供 `RequestId`。入口参数 `id` 的类型为 `String`，在进入正文前读取一次。这里给 `invokeNow` 的回调行命名为 `E`，以便用 `where Blocking !in E` 限制它。`label` 在实际调用外层提供值，因此它的调用者无需再提供该绑定。
 
 - 在包级声明效应。普通标记 `effect Blocking` 记录行为，可以传播到 `main`。写成 `required effect Transaction` 时，入口必须满足这项需求。所有载荷效应都隐含 `required`，包括 `Context<T>`。该属性随声明跨 Cone 保留。
-- 接口方法可写 `fun <effect E> invoke(next: () -> String !E): String !{Trace, ..E}`。同一接口实例的每次调用独立推导 `E`。覆写允许改名，不能收紧可接受的回调或扩大输出行。接口方法仍不能声明普通类型参数。
 - 处理权限单独声明。上例的 `internal handle` 允许同一 Cone 使用 `handle(Transaction) { work() }`。无载荷的标记默认不能直接消除，带载荷效应默认允许在其可见范围内提供值。处理标记不会自行开启事务或切换线程。
 - 临时读取用 `ask<RequestId>()`。允许缺失时用 `askOrNone<RequestId>()`，结果为 `String?`。`using` 可放在具名函数或无存储计算属性前。把旧的 `context(service: Service)` 迁移为 `using(service: Context<Service>)` 时，`Service` 须为引用类型，提供端写 `handle(Context<Service>(service)) { ... }`。也可按业务含义自定义带载荷效应。
 - 绑定按效应声明和类型实参精确匹配。即使载荷类型一样，`RequestId` 与另一个 `TenantId(String)` 也不能互换。多个载荷依次在外层求值，进入块时安装，离块时恢复。闭包里的查询读取调用时的绑定，返回闭包前在创建处包一层 `handle` 无法满足未来的查询。
 - `!{}` 限制向外传播的效应，仍允许分配和修改内存。`!{Audit}` 发布这个上界，即使正文当前没有触发 `Audit`。`!{Audit, ..}` 将其加入推导结果。`effectalias Work = {Blocking}` 为固定集合命名，可写 `!Work` 或 `forbids {..Work}`。
-- `forbids {Blocking}` 限制调用向外传播的行。`where Blocking !in E` 限制传入的整行，即使函数没有执行回调也要满足。形参 `block: () -> Int !{}` 约束回调执行时的效应，外层 `fun register(block: () -> Int !{}) !{}` 的末尾一行约束注册动作。无正文的外部或抽象函数需要显式给出调用者可以依赖的上界。覆写不能收紧允许的回调，也不能扩大向外传播的行。
+- `forbids {Blocking}` 限制调用向外传播的行。`where Blocking !in E` 限制传入的整行，即使函数没有执行回调也要满足。`fun register(block: () -> Int !{}) !{}` 中，第一个 `!{}` 约束回调，第二个约束注册动作。如果实例方法把保存的回调直接传给有固定上界的形参，构造时传入的回调就要满足每一处这样的限制。
 - 对存放回调的可写容器，读写双方都要满足声明的行。例如 `B : Box<() -> Int !{}>` 要求每次读出的回调都符合空行，写入时也要保证这一点。泛型 companion 的共享字段按擦除后的宿主类型共享，不能靠选择不同的函数行隔离存储。
 - `is` 的运行时判断只比较普通类型。把值传给 `Any` 后再转换，无法凭类型判断证明其中的函数符合空行。需要保留精确契约时，用有明确行的函数类型传参和返回，或让普通泛型参数贯穿这段调用。
-- 异常用 `Throw<T>` 表示，通过匹配的 `catch` 处理。`handle` 不处理异常。`finally` 中抛出的新异常也要计入。可执行程序的 `main` 默认对可能逸出的异常报告 `W1130`。沿调用链补足绑定，遇到可能仍有必需项的未知行时给回调或外部函数写出真实上界。显式 `!{}`、其他上界和禁止项仍严格执行。原生应用 DLL 的 `appInit` 隐含 `!{}`。普通库里的同名函数按普通函数检查。
+- 异常用 `Throw<T>` 表示，通过匹配的 `catch` 处理。`handle` 不处理异常。`finally` 中抛出的新异常也要计入。可执行程序的 `main` 默认对可能逸出的异常报告 `W1130`。未满足的必需项和无法排除必需项的未知行会触发 [E1134](diagnostics.md#编译错误)。显式 `!{}`、其他上界和禁止项仍严格执行。原生应用 DLL 的 `appInit` 隐含 `!{}`。普通库里的同名函数按普通函数检查。
 
 ## 可见性与泛型
 
@@ -95,7 +122,7 @@ fun label(): String !{} = handle(RequestId("r42")) {
 
 声明默认 `internal`，边界是 Cone。公开类型、构造器、成员及 companion 按各自规则显式公开；`public class` 不会自动公开其构造器，`public interface` 也不会自动公开全部成员。接口实现显式声明 conformance，并按合同写 `public override`；同名方法不等于实现接口。
 
-名义泛型不变，`Box<Child>` 不自动成为 `Box<Parent>`；不使用 Kotlin 的 `in`／`out` 投影或 `*`。类型位置写完整类型参数，调用点可按规则推断。interface 方法本身不能带方法级类型参数。需要复杂泛型约束或条件实现时查当前声明、规范和诊断，不凭 Kotlin 经验构造签名。
+名义泛型不变，`Box<Child>` 不自动成为 `Box<Parent>`。不使用 Kotlin 的 `in`／`out` 投影或 `*`。类型位置写完整类型参数，调用点可按规则推断。接口方法不能声明自己的普通类型参数，可以声明行参数 `effect E`。需要复杂泛型约束或条件实现时查当前声明、规范和诊断，不凭 Kotlin 经验构造签名。
 
 跨 Cone 示例见 `language/visibility`；泛型和 companion 见 `language/generics`、`language/companion`。公开 codec 的示例见 `json/typed`。
 
