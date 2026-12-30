@@ -30,6 +30,8 @@
 
 ### 核对 JSON 声明
 
+直接查看 `scoop doc` 输出的 `api/<key>.json` 时，`signature` 保留显式行和 `using`，`publishedEffects` 显示发布契约，可能包含从正文推导的效应。核对回调的许可和结果函数的潜在行时参见[静态效应与任务绑定](language.md#静态效应与任务绑定)。效应和固定集合别名的声明种类分别为 `effect` 和 `effectalias`。
+
 下例在已有可编译入口的应用根目录执行，使用官方 registry 中的 `scoop:scoop.json:0.1.1`。其他项目按实际需求选择来源、坐标和版本。
 
 ```sh

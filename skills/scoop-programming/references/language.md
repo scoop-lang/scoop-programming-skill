@@ -33,6 +33,7 @@ fun greeting(name: String?): String =
 
 ## 字符串、数值与容器
 
+- `print`、`println`、`eprint`、`eprintln` 各有一个泛型入口。参数类型须满足 `T : ToString`，结构化成员要求 `x.toString(): String !E` 将所选方法的效应传给调用者。例如，`println(42)` 不引入效应，打印静态类型为 `ToString` 的值则要考虑接口声明的 `Throw<Throwable>`。
 - 插值使用 `f"Hello, ${name}!"`；普通字符串的 `${name}` 保留原文，不使用 Kotlin 的 `$name` 插值。
 - `Char` 表示 Unicode 标量。`String.charLength`、常用容器 `size` 与索引使用 `Long`，例如 `values[0L]`。UTF-8 字节、Unicode 标量、字素簇和终端显示列宽是不同单位。
 - `for (letter in 'a'..'z')` 遍历包含两端的 `CharRange`，`'a'..<'z'` 和 `'a' until 'z'` 排除右端，`'z' downTo 'a'` 反向遍历。`step` 接受正 `Int`，步长按合法 Unicode 标量计数。`in` 也检查步长对齐。可运行示例见 `text/strings`。
@@ -55,6 +56,38 @@ fun greeting(name: String?): String =
 - `suspend` 不等于后台线程或并行执行。任务取消后仍按 API 使用 `join`／`await` 等待收尾；不把 sleep 当同步协议。
 
 参考 `language/functions`、`language/lambdas`、`async/tasks`。异步 API 的完整入口与资源管理见 [libraries.md](libraries.md)。
+
+## 静态效应与任务绑定
+
+从 `scoop example language/effects` 查看完整程序。效应行描述一次求值可能向外传播的行为。有正文时通常让编译器推导。需要限制公开契约时显式写出上界。
+
+```scoop
+effect RequestId(String)
+effect Blocking
+public required effect Transaction { internal handle }
+
+using(id: RequestId)
+fun requestId(): String = id
+
+fun <T, effect E> invokeNow(block: () -> T !E): T !E where Blocking !in E = block()
+
+fun label(): String !{} = handle(RequestId("r42")) {
+    invokeNow { requestId() }
+}
+```
+
+`requestId()` 要求当前任务提供 `RequestId`。入口参数 `id` 的类型为 `String`，在进入正文前读取一次。调用 `invokeNow` 时，回调的需求代入 `E` 并传播给调用者。`label` 在实际调用外层提供值，因此它的调用者无需再提供该绑定。
+
+- 在包级声明效应。普通标记 `effect Blocking` 记录行为，可以传播到 `main`。写成 `required effect Transaction` 时，入口必须满足这项需求。所有载荷效应都隐含 `required`，包括 `Context<T>`。该属性随声明跨 Cone 保留。
+- 接口方法可写 `fun <effect E> invoke(next: () -> String !E): String !{Trace, ..E}`。同一接口实例的每次调用独立推导 `E`。覆写允许改名，不能收紧可接受的回调或扩大输出行。接口方法仍不能声明普通类型参数。
+- 处理权限单独声明。上例的 `internal handle` 允许同一 Cone 使用 `handle(Transaction) { work() }`。无载荷的标记默认不能直接消除，带载荷效应默认允许在其可见范围内提供值。处理标记不会自行开启事务或切换线程。
+- 临时读取用 `ask<RequestId>()`。允许缺失时用 `askOrNone<RequestId>()`，结果为 `String?`。`using` 可放在具名函数或无存储计算属性前。把旧的 `context(service: Service)` 迁移为 `using(service: Context<Service>)` 时，`Service` 须为引用类型，提供端写 `handle(Context<Service>(service)) { ... }`。也可按业务含义自定义带载荷效应。
+- 绑定按效应声明和类型实参精确匹配。即使载荷类型一样，`RequestId` 与另一个 `TenantId(String)` 也不能互换。多个载荷依次在外层求值，进入块时安装，离块时恢复。闭包里的查询读取调用时的绑定，返回闭包前在创建处包一层 `handle` 无法满足未来的查询。
+- `!{}` 限制向外传播的效应，仍允许分配和修改内存。`!{Audit}` 发布这个上界，即使正文当前没有触发 `Audit`。`!{Audit, ..}` 将其加入推导结果。`effectalias Work = {Blocking}` 为固定集合命名，可写 `!Work` 或 `forbids {..Work}`。
+- `forbids {Blocking}` 限制调用向外传播的行。`where Blocking !in E` 限制传入的整行，即使函数没有执行回调也要满足。形参 `block: () -> Int !{}` 约束回调执行时的效应，外层 `fun register(block: () -> Int !{}) !{}` 的末尾一行约束注册动作。无正文的外部或抽象函数需要显式给出调用者可以依赖的上界。覆写不能收紧允许的回调，也不能扩大向外传播的行。
+- 对存放回调的可写容器，读写双方都要满足声明的行。例如 `B : Box<() -> Int !{}>` 要求每次读出的回调都符合空行，写入时也要保证这一点。泛型 companion 的共享字段按擦除后的宿主类型共享，不能靠选择不同的函数行隔离存储。
+- `is` 的运行时判断只比较普通类型。把值传给 `Any` 后再转换，无法凭类型判断证明其中的函数符合空行。需要保留精确契约时，用有明确行的函数类型传参和返回，或让普通泛型参数贯穿这段调用。
+- 异常用 `Throw<T>` 表示，通过匹配的 `catch` 处理。`handle` 不处理异常。`finally` 中抛出的新异常也要计入。可执行程序的 `main` 默认对可能逸出的异常报告 `W1130`。沿调用链补足绑定，遇到可能仍有必需项的未知行时给回调或外部函数写出真实上界。显式 `!{}`、其他上界和禁止项仍严格执行。原生应用 DLL 的 `appInit` 隐含 `!{}`。普通库里的同名函数按普通函数检查。
 
 ## 可见性与泛型
 
